@@ -1,96 +1,58 @@
 # NoPairIP
 
-**LSPosed module that bypasses Google Play's PairIP license check**
-(`"Get this app from Play"` / `"Something went wrong"` / `com.pairip.licensecheck`)
-**and GMS existence checks on vanilla / de-Googled ROMs.**
+LSPosed module for Android 11+ that bypasses Google Play PairIP license checks and GMS existence checks on ROMs without Play Services.
 
-NoPairIP hooks **40+ methods across the entire PairIP stack** — not just the license
-dialog. It covers signature verification, license client, response validation, content
-provider, error activity, native VM launcher, and `System.exit`. Also includes GMS
-existence spoofing so apps that only check for `com.google.android.gms` keep working
-without Play Services.
+Tested on two apps:
+- Calimob (`com.dm_devs.calimob`), Flutter app
+- Fix Burn-in (`com.fixburnin.tool`), WebView app
 
-> Tested on: Calimob (`com.dm_devs.calimob`, Flutter) and Fix Burn-in
-> (`com.fixburnin.tool`, WebView). Both sideloaded / re-signed on a vanilla ROM
-> with no GMS.
+Both apps were installed without Play Store on a ROM without GMS.
 
----
+## What it hooks
 
-## What it bypasses
+NoPairIP works at Java runtime through LSPosed. It does not patch APKs and does not require re-signing.
 
-| Layer | Component | Methods hooked |
+| Layer | Class | Methods hooked |
 |---|---|---|
-| **Signature** | `com.pairip.SignatureCheck` | `verifyIntegrity`, `verifySignatureMatches` |
-| **License** | `com.pairip.licensecheck.LicenseClient` | `checkLicense`, `initializeLicenseCheck`, `bindToLicensingService`, `connectToLicensingService`, `retryOrThrow`, `handleError`, `processResponse`, `performLocalInstallerCheck`, `isLocalCheckPassed`, `isForeground`, `reportSuccessfulLicenseCheck`, `scheduleAppShutdown`, `startErrorDialogActivity`, `startPaywallActivity`, `scheduleRepeatedLicenseCheck`, `handleTrialEnd`, `unbindFromLicensingService` (+ v3 variant) |
-| **License UI** | `com.pairip.licensecheck.LicenseActivity` | `showErrorDialog`, `showPaywallAndCloseApp`, `closeApp`, `exitApp`, `closeAllTasks`, `logAndShowErrorDialog` |
-| **Response** | `LicenseResponseHelper` / `ResponseValidator` | `validateResponse`, `verifySignature`, `getRepeatedCheckMetadata`, `base64ToJson` |
-| **Provider** | `LicenseContentProvider` | `onCreate` → `true` |
-| **VM layer** | `StartupLauncher`, `VMRunner` | `launch`, `invoke`, `decrypt`, `createInvokeRunnable`, `getVmByteCode`, `readByteCode`, `setContext` |
-| **Exit / native** | `System`, `Runtime` | `exit` blocked when stack contains `com.pairip.*`; `loadLibrary("pairipcore")` blocked |
-| **GMS** | `GoogleApiAvailability`, `GooglePlayServicesUtil`, `ApplicationPackageManager` | `isGooglePlayServicesAvailable`, `getPackageInfoAsUser`, `getApplicationInfoAsUser`, etc. |
-
----
+| Signature | `com.pairip.SignatureCheck` | `verifyIntegrity`, `verifySignatureMatches` |
+| License client | `com.pairip.licensecheck.LicenseClient` | `checkLicense`, `initializeLicenseCheck`, `bindToLicensingService`, `connectToLicensingService`, `retryOrThrow`, `handleError`, `processResponse`, `performLocalInstallerCheck`, `isLocalCheckPassed`, `isForeground`, `reportSuccessfulLicenseCheck`, `scheduleAppShutdown`, `startErrorDialogActivity`, `startPaywallActivity`, `scheduleRepeatedLicenseCheck`, `handleTrialEnd`, `unbindFromLicensingService` |
+| License client v3 | `com.pairip.licensecheck3.LicenseClientV3` | same hook set as v1 when the class exists |
+| License activity | `com.pairip.licensecheck.LicenseActivity` | `showErrorDialog`, `showPaywallAndCloseApp`, `closeApp`, `exitApp`, `closeAllTasks`, `logAndShowErrorDialog` |
+| Response helper | `LicenseResponseHelper` and `ResponseValidator` | `validateResponse`, `verifySignature`, `getRepeatedCheckMetadata`, `base64ToJson` |
+| Provider | `com.pairip.licensecheck.LicenseContentProvider` | `onCreate` returns true |
+| VM layer | `StartupLauncher` and `VMRunner` | `launch`, `invoke`, `decrypt`, `createInvokeRunnable`, `getVmByteCode`, `readByteCode`, `setContext` |
+| Exit and native load | `System` and `Runtime` | `exit` blocked only when stack contains `com.pairip.*`; `loadLibrary("pairipcore")` and `load("...libpairipcore.so")` blocked |
+| GMS checks | `GoogleApiAvailability`, `GooglePlayServicesUtil`, `ApplicationPackageManager` | `isGooglePlayServicesAvailable`, `getPackageInfoAsUser`, `getApplicationInfoAsUser`, `getApplicationEnabledSetting` |
 
 ## Why it works
 
-PairIP (Play Auto Integrity Protection) ships a Java wrapper (`com.pairip.*`) plus a native
-library (`libpairipcore.so`). The Java side runs at `Application.attachBaseContext()` and
-`LicenseContentProvider.onCreate()`:
+PairIP ships a Java wrapper (`com.pairip.*`) and a native library (`libpairipcore.so`). The Java side runs at `Application.attachBaseContext()` and `LicenseContentProvider.onCreate()`.
 
-1. `VMRunner.setContext(context)` — initializes native VM
-2. `SignatureCheck.verifyIntegrity(context)` — rejects re-signed APKs
-3. `LicenseClient.checkLicense(context)` — asks Play Store for license, shows dialog or exits
+NoPairIP neutralizes the Java entry points and fallback paths:
+- `LicenseClient.checkLicense` and `initializeLicenseCheck` return without calling Play Store.
+- `performLocalInstallerCheck` and `isLocalCheckPassed` return true.
+- `LicenseActivity` dialogs and exit paths are no-ops.
+- Response signature validation is skipped.
+- `System.exit` is blocked only when the caller stack contains `com.pairip.*`.
 
-NoPairIP neutralizes **all three entry points**, plus every fallback path:
+The module also keeps the GMS existence hooks so apps that only check for `com.google.android.gms` can run without Play Services.
 
-- no-op `LicenseClient.checkLicense` and `initializeLicenseCheck`
-- force `performLocalInstallerCheck` / `isLocalCheckPassed` to `true`
-- no-op `LicenseActivity` dialogs and exit
-- no-op response signature validation
-- block `System.exit` only when the stack is PairIP
-- optionally disable `VMRunner` / `StartupLauncher` (set `HOOK_VM_LAYER = false` in `Hook.java`
-  if a VM-heavy app crashes)
+## Requirements
 
-Because the module works at Java level, **no APK patching or re-signing is required**.
-The APK can stay signed by you or by Google — PairIP hooks run at runtime via LSPosed.
+- Android 11 or newer (API 30+)
+- Root manager: Magisk, KernelSU, or APatch
+- LSPosed (Zygisk or Vector)
 
----
+## Install
 
-## Compatibility
+1. Install LSPosed (Zygisk or Vector).
+2. Flash `NoPairIP-Module-v1.0.0.zip` in Magisk, KernelSU, or APatch.
+3. Reboot. The module installs `nopairip.apk` automatically.
+4. Open LSPosed Manager, Modules, NoPairIP, enable the module.
+5. Select target apps in Scope.
+6. Force stop each target app, then open it.
+7. Logs: `/data/local/tmp/nopairip.log` or LSPosed Logs.
 
-- **Android 11+ (API 30+)**
-- LSPosed (Zygisk or Vector) required
-- Root manager: Magisk / KernelSU / APatch
-- Works on:
-  - sideloaded APKs installed outside Play
-  - re-signed APKs (your own keystore)
-  - vanilla / de-Googled ROMs without GMS
-- **Not** a Play Integrity / billing bypass
-- Native `libpairipcore.so` anti-Frida / anti-debug checks are not removed; apps that
-  crash in native code (e.g. DevCheck) still crash
+## Verify
 
----
-
-## Installation
-
-1. Install LSPosed (Zygisk / Vector)
-2. Flash `NoPairIP-Module-v1.0.0.zip` in Magisk / KernelSU / APatch
-3. Reboot — APK is installed automatically
-4. Open LSPosed Manager → Modules → **NoPairIP** → enable
-5. Select target apps in Scope
-6. Force stop target app, then open it
-7. Logs: `/data/local/tmp/nopairip.log` or LSPosed → Logs
-
----
-
-## Build
-
-```bash
-keytool -genkey -v -keystore release.keystore -alias nopairip \
-  -keyalg RSA -keysize 2048 -validity 10000
-
-KEYSTORE_FILE=release.keystore \
-KEYSTORE_PASSWORD=yourpass \
-KEY_ALIAS=nopairip \
-KEY_PASSWORD=yourpass \
-gradle :app:assembleRelease
+Open LSPosed Manager, Logs, and filter for the target package. Example lines:
