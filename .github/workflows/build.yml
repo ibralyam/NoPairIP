@@ -1,0 +1,134 @@
+name: Build NoPairIP
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK licenses
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK"
+            ls -la "$SDK" || true
+            exit 1
+          fi
+          echo "using $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$KEYSTORE_BASE64" ] && missing="$missing KEYSTORE_BASE64"
+          [ -z "$KEYSTORE_PASSWORD" ] && missing="$missing KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing KEY_ALIAS"
+          [ -z "$KEY_PASSWORD" ] && missing="$missing KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::warning::Signing secrets belum diset:$missing — APK akan unsigned."
+          else
+            echo "semua signing secret ada."
+          fi
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+            ls -la release.keystore
+          else
+            echo "KEYSTORE_BASE64 kosong — skip decode, APK unsigned."
+          fi
+
+      - name: Build APK
+        env:
+          KEYSTORE_FILE: ${{ secrets.KEYSTORE_BASE64 != '' && 'release.keystore' || '' }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: Stage module zip
+        run: |
+          set -e
+          VER=$(grep '^version=' module/module.prop | cut -d= -f2)
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n1)
+          if [ -z "$APK" ]; then
+            echo "::error::No APK produced"
+            ls -R app/build/outputs || true
+            exit 1
+          fi
+          echo "APK: $APK"
+          if echo "$APK" | grep -q unsigned; then
+            echo "::warning::APK is UNSIGNED — tidak bisa di-install di Android."
+          fi
+
+          mkdir -p build/module
+          cp module/module.prop module/customize.sh module/service.sh module/scope.sh \
+             module/report.sh module/action.sh module/uninstall.sh build/module/
+          mkdir -p build/module/META-INF/com/google/android
+          cp module/META-INF/com/google/android/update-binary \
+             module/META-INF/com/google/android/updater-script \
+             build/module/META-INF/com/google/android/
+          cp "$APK" build/module/nopairip.apk
+          (cd build/module && zip -r "../NoPairIP-Module-${VER}.zip" .)
+
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            app/build/outputs/apk/release/*.apk
+            build/NoPairIP-Module-*.zip
+
+      - name: Purge old artifacts
+        if: always()
+        uses: actions/github-script@v7
+        continue-on-error: true
+        with:
+          script: |
+            try {
+              const arts = await github.rest.actions.listArtifactsForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                per_page: 100,
+              });
+              for (const a of arts.data.artifacts) {
+                try {
+                  await github.rest.actions.deleteArtifact({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    artifact_id: a.id,
+                  });
+                } catch (e) {}
+              }
+            } catch (e) {}

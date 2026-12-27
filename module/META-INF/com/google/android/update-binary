@@ -1,0 +1,60 @@
+#!/sbin/sh
+OUTFD=$2; ZIP=$3; R=${NPIP_ROOT:-}; T=/tmp/npip_zip; B=/tmp/npip_inst.buf
+[ -n "$R" ] && { T=$R/tmp_zip; B=$R/install.buf; }
+IL=$R/data/local/tmp/nopairip_install.log; : > $B
+up() {
+  [ -n "$R" ] && echo "$1" && return
+  echo "ui_print $1" >> /proc/self/fd/$OUTFD
+  echo ui_print >> /proc/self/fd/$OUTFD
+}
+il() { echo "$(date '+%m-%d %H:%M:%S') $*" >> $B; }
+say() { up "$1"; il "$1"; }
+fl() { mkdir -p $R/data/local/tmp 2>/dev/null; cat $B >> $IL 2>/dev/null; }
+ab() { say "! FAILED: $1"; [ -n "$2" ] && say "! Hint: $2"; fl; exit 1; }
+
+up ""
+up '  _   _       ____             _    ___ ____'
+up ' | \ | | ___ |  _ \ __ _ _ __ (_)  |_ _|  _ \'
+up ' |  \| |/ _ \| |_) / _` | __|| |   | || |_) |'
+up ' | |\  | (_) |  __/ (_| | |  | |   | ||  __/'
+up ' |_| \_|\___/|_|   \__,_|_|  |_|  |___|_|'
+up '            N o P a i r I P   v1.0.0'
+up '  by @ibralyam'
+up ""
+il "NoPairIP v1.0.0 zip=$ZIP device=$(getprop ro.product.device 2>/dev/null)"
+
+rm -rf $T; mkdir -p $T
+unzip -o "$ZIP" -d $T >/dev/null 2>&1 || ab "unzip failed" "zip damaged, redownload"
+[ -f $T/nopairip.apk ] || ab "zip corrupt" "redownload"
+
+[ -z "$R" ] && for p in /data /system /system_root; do mount $p 2>/dev/null; done
+[ -z "$R" ] && ! grep -q ' /data ' /proc/mounts 2>/dev/null && ab "/data not mounted" "unlock/decrypt data in recovery"
+
+SD=
+for p in $R/system/build.prop $R/system/system/build.prop; do
+  [ -f $p ] && SD=$(grep '^ro.build.version.sdk=' $p | head -n1 | cut -d= -f2) && break
+done
+il "sdk=${SD:-unknown}"
+[ -n "$SD" ] && [ "$SD" -lt 30 ] && ab "Android 11+ only (sdk $SD)"
+
+MG=
+{ [ -d $R/data/adb/magisk ] || [ -f $R/data/adb/magisk.db ]; } && MG=Magisk
+[ -d $R/data/adb/ksu ] && MG=KernelSU
+[ -d $R/data/adb/ap ] && MG=APatch
+[ -n "$MG" ] || ab "no root manager" "install Magisk/KernelSU/APatch + LSPosed first"
+
+M=$R/data/adb/modules/nopairip
+say "- Root manager: $MG"
+rm -rf $M; mkdir -p $M || ab "cannot write /data/adb/modules" "is /data rw?"
+for f in module.prop service.sh scope.sh report.sh action.sh uninstall.sh nopairip.apk; do
+  cp $T/$f $M/$f || ab "copy $f failed" "no space on /data?"
+done
+chmod 755 $M $M/*.sh
+chmod 644 $M/module.prop $M/nopairip.apk
+chown -R 0:0 $M 2>/dev/null
+[ -d $R/data/adb/lspd ] || say "! LSPosed not found: install it (Zygisk/Vector)"
+say "- OK: /data/adb/modules/nopairip"
+say "- Reboot. APK auto install."
+say "- Then LSPosed > Modules > enable NoPairIP."
+say "- Log: /data/local/tmp/nopairip.log"
+fl; rm -rf $T; exit 0
