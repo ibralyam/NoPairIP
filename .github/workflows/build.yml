@@ -95,6 +95,7 @@ jobs:
       - name: Stage module zip
         run: |
           set -e
+          sed -i "s/^version=.*/version=${{ steps.ver.outputs.tag }}/; s/^versionCode=.*/versionCode=${{ github.run_number }}/" module/module.prop
           VER=$(grep '^version=' module/module.prop | cut -d= -f2)
           APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n1)
           if [ -z "$APK" ]; then
