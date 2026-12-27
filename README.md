@@ -8,6 +8,26 @@ Tested on two apps:
 
 Both apps were installed without Play Store on a ROM without GMS.
 
+### Apps reported to use PairIP
+
+Compiled from community reports, issue trackers, and patch repositories. Not official and not exhaustive. Apps can add or remove PairIP at any time.
+
+| App | Package | Source |
+|---|---|---|
+| Calimob | `com.dm_devs.calimob` | tested on this module |
+| Fix Burn-in | `com.fixburnin.tool` | tested on this module |
+| ChatGPT | `com.openai.chatgpt` | pairipfix issue, pairipfix-up fork |
+| Perplexity | `ai.perplexity.app.android` | APKiD issue |
+| Polybuzz | `ai.socialapps.speakmaster` | APKiD issue |
+| Chessbar | `com.chessbar` | APKiD issue |
+| Burger King | `air.com.unit9.bkFrApp` | APKiD issue |
+| CarX Street | `com.carxtech.sr` | microG issue |
+| Route Optimiser | `com.underwood.route_optimiser` | community report |
+| Infinity AIO Wallpaper | `com.swautoma.wallpaper.infinityaio` | pairipfix issue |
+| DroidCam | `com.dev47apps.obsdroidcam` | RePairip log |
+
+> Some apps (for example X/Twitter and certain banking apps) are reported to crash when the module is enabled. Test one app at a time and check LSPosed logs.
+
 ## What it hooks
 
 NoPairIP works at Java runtime through LSPosed. It does not patch APKs and does not require re-signing.
@@ -56,6 +76,12 @@ The module also keeps the GMS existence hooks so apps that only check for `com.g
 ## Verify
 
 Open LSPosed Manager, Logs, and filter for the target package. Example lines:
+NoPairIP[com.dm_devs.calimob] loaded
+NoPairIP[com.dm_devs.calimob] hooked LicenseClient.checkLicense
+NoPairIP[com.dm_devs.calimob] bypass LicenseClient.checkLicense
+
+
+If the dialog still appears, confirm the app is in Scope and force stop the app before opening it again.
 
 ## Intended use
 
