@@ -32,7 +32,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             tag="$GITHUB_REF_NAME"
           else
-            last=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate --jq '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+            last=$( { gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate --jq '.[].name'; gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name'; } | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
             IFS=. read -r a b c <<< "${last:-v0.0.0}"; a=${a#v}
             tag="v$a.$((b+1)).0"
           fi
