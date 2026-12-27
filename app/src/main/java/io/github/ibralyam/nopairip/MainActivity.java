@@ -44,14 +44,14 @@ public class MainActivity extends Activity {
 
         ll.addView(tv("NoPairIP", 24, true));
         ll.addView(tv(active()
-            ? "Status: AKTIF (modul dimuat LSPosed)"
-            : "Status: BELUM AKTIF. Buka LSPosed > Modul > aktifkan NoPairIP, centang app target, reboot app.",
+            ? "Status: active (module loaded by LSPosed)"
+            : "Status: inactive. Enable NoPairIP in LSPosed, select target apps in Scope, then force stop the app.",
             15, true));
-        ll.addView(tv("Hook: PairIP (LicenseClient, LicenseActivity, LicenseResponseHelper, "
-            + "LicenseContentProvider, SignatureCheck, VMRunner, StartupLauncher) "
-            + "+ GMS existence checks. Play Integrity / billing tidak dipalsukan.", 13, false));
+        ll.addView(tv("Hook: LicenseClient, LicenseActivity, LicenseResponseHelper, LicenseContentProvider, "
+            + "SignatureCheck, VMRunner, StartupLauncher, and GMS availability checks. "
+            + "Play Integrity and billing are not spoofed.", 13, false));
 
-        ll.addView(tv("Kandidat app (butuh GMS di manifest, GMS tidak ada):", 15, true));
+        ll.addView(tv("Candidate apps (declare GMS metadata, GMS not installed):", 15, true));
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         ll.addView(list);
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         boolean hasGms;
         try { pm.getPackageInfo("com.google.android.gms", 0); hasGms = true; }
         catch (Throwable t) { hasGms = false; }
-        if (hasGms) ll.addView(tv("GMS terdeteksi di perangkat ini. Modul ini untuk ROM vanilla.", 13, false));
+        if (hasGms) ll.addView(tv("GMS detected on this device. This module is for ROMs without Play Services.", 13, false));
 
         List<ApplicationInfo> apps = pm.getInstalledApplications(128);
         Collections.sort(apps, new Comparator<ApplicationInfo>() {
@@ -83,25 +83,25 @@ public class MainActivity extends Activity {
             boxes.add(cb);
             count++;
         }
-        if (count == 0) list.addView(tv("Tidak ada.", 13, false));
+        if (count == 0) list.addView(tv("None.", 13, false));
 
         Button copy = new Button(this);
-        copy.setText("Salin daftar paket");
+        copy.setText("Copy package list");
         copy.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
                     .setPrimaryClip(ClipData.newPlainText("pkgs", sel()));
-                Toast.makeText(MainActivity.this, "Disalin", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "Copied", Toast.LENGTH_SHORT).show();
             }
         });
         Button apply = new Button(this);
-        apply.setText("Terapkan scope LSPosed (root)");
+        apply.setText("Apply LSPosed scope (root)");
         apply.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { root(); }
         });
         ll.addView(copy);
         ll.addView(apply);
-        ll.addView(tv("Scope manual: LSPosed > Modul > NoPairIP > centang app. Lalu force stop app.", 12, false));
+        ll.addView(tv("Manual scope: LSPosed > Modules > NoPairIP > select apps. Then force stop each app.", 12, false));
 
         setContentView(sv);
     }
@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
     void root() {
         final String pkgs = sel().trim().replace('\n', ' ');
         if (pkgs.isEmpty()) {
-            Toast.makeText(this, "Kosong", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "No packages selected", Toast.LENGTH_SHORT).show();
             return;
         }
         new Thread(new Runnable() {
@@ -131,9 +131,9 @@ public class MainActivity extends Activity {
                     while ((line = r.readLine()) != null) sb.append(line).append('\n');
                     p.waitFor();
                     out = sb.toString().trim();
-                    if (out.isEmpty()) out = "selesai";
+                    if (out.isEmpty()) out = "done";
                 } catch (Throwable t) {
-                    out = "root ditolak. Izinkan su untuk NoPairIP di manager root.";
+                    out = "Root denied. Allow su for NoPairIP in your root manager.";
                 }
                 final String msg = out;
                 runOnUiThread(new Runnable() {

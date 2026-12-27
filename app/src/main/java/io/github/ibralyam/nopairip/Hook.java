@@ -17,7 +17,7 @@ public class Hook implements IXposedHookLoadPackage {
     static int sc = 0;
     static ClassLoader CL;
 
-    // toggle agresif: matikan kalau ada app VM-heavy yang crash setelah modul aktif
+    // set false if a VM-heavy app crashes after enabling the module
     static final boolean HOOK_VM_LAYER = true;
     static final boolean HOOK_SIGNATURE = true;
 
@@ -46,7 +46,7 @@ public class Hook implements IXposedHookLoadPackage {
         return GMS.equals(p) || VEND.equals(p);
     }
 
-    // mode: 0=null/void, 1=true, 2=false, 3=zero(int)
+    // hook mode: 0=null/void, 1=true, 2=false, 3=zero(int)
     static void hookOne(String cls, String method, int mode) {
         Class<?> c = XposedHelpers.findClassIfExists(cls, CL);
         if (c == null) return;
@@ -190,7 +190,7 @@ public class Hook implements IXposedHookLoadPackage {
         } catch (Throwable t) { d("pm fail " + t); }
     }
 
-    // ---------- PairIP comprehensive ----------
+    // ---------- PairIP hooks ----------
 
     static void hookLicenseClient(String cls) {
         hookVoid(cls,
@@ -316,7 +316,7 @@ public class Hook implements IXposedHookLoadPackage {
         hookTrue("com.pairip.licensecheck.LicenseContentProvider", "onCreate");
         hookTrue("com.pairip.licensecheck3.LicenseContentProvider", "onCreate");
 
-        // log-only untuk entry point yang gak boleh di-no-op total
+        // log-only entry points that must keep running
         hookLog("com.pairip.application.Application", "attachBaseContext");
         hookLog("com.pairip.InitContextProvider", "tryToCreateContextForBindingApp");
 

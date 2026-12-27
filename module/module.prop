@@ -3,4 +3,4 @@ name=NoPairIP
 version=v1.0.0
 versionCode=1
 author=ibralyam
-description=Bypass Google Play PairIP license check (Get this app from Play / Something went wrong) and GMS checks on vanilla ROMs. Hooks 40+ methods: LicenseClient, LicenseActivity, LicenseResponseHelper, LicenseContentProvider, SignatureCheck, VMRunner, StartupLauncher. Android 11+.
+description=Bypass Google Play PairIP license checks and GMS existence checks on Android 11+ ROMs without Play Services. Hooks LicenseClient, LicenseActivity, LicenseResponseHelper, LicenseContentProvider, SignatureCheck, VMRunner, and StartupLauncher at runtime through LSPosed.
