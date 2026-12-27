@@ -83,6 +83,10 @@ NoPairIP[com.dm_devs.calimob] bypass LicenseClient.checkLicense
 
 If the dialog still appears, confirm the app is in Scope and force stop the app before opening it again.
 
+## Releases
+
+Each push to `main` publishes the next minor version and refreshes `latest`. See [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Intended use
 
 NoPairIP is built for users who own the apps and want to run them on their own rooted devices and ROMs. It works on sideloaded APKs, re-signed APKs, and ROMs without Play Services. It is not intended to unlock paid apps you do not own.
