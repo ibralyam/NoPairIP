@@ -57,6 +57,10 @@ The module also keeps the GMS existence hooks so apps that only check for `com.g
 
 Open LSPosed Manager, Logs, and filter for the target package. Example lines:
 
+## Intended use
+
+NoPairIP is built for users who own the apps and want to run them on their own rooted devices and ROMs. It works on sideloaded APKs, re-signed APKs, and ROMs without Play Services. It is not intended to unlock paid apps you do not own.
+
 ---
 
 *I really hooked half of PairIP just to open an EPUB reader and read Re:Zero. lmao.*
