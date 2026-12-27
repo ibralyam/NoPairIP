@@ -126,6 +126,14 @@ jobs:
             app/build/outputs/apk/release/*.apk
             build/NoPairIP-Module-*.zip
 
+      - name: Publish versioned release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" app/build/outputs/apk/release/*.apk build/NoPairIP-Module-*.zip \
+            --target "$GITHUB_SHA" --title "${{ steps.ver.outputs.tag }}" --generate-notes
+
       - name: Purge old artifacts
         if: always()
         uses: actions/github-script@v7
