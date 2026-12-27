@@ -56,3 +56,7 @@ The module also keeps the GMS existence hooks so apps that only check for `com.g
 ## Verify
 
 Open LSPosed Manager, Logs, and filter for the target package. Example lines:
+
+---
+
+*I really hooked half of PairIP just to open an EPUB reader and read Re:Zero. lmao.*
