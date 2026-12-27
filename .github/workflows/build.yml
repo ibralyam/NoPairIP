@@ -18,6 +18,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Compute release version (next minor)
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            last=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate --jq '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+            IFS=. read -r a b c <<< "${last:-v0.0.0}"; a=${a#v}
+            tag="v$a.$((b+1)).0"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Release version: $tag"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
